@@ -48,6 +48,11 @@ def appeler(prompt, cle):
             if e.code not in (429, 500, 503) or essai == 3:
                 sys.exit(f"Arrêt (HTTP {e.code}). Relancez plus tard : la reprise est automatique.\n{detail}")
             time.sleep(30 * (essai + 1))
+        except OSError as e:  # délai dépassé, coupure réseau
+            if essai == 3:
+                sys.exit(f"Arrêt réseau ({e}). Relancez : la reprise est automatique.")
+            print(f"  réseau lent ou coupé, nouvel essai ({essai + 2}/4)", file=sys.stderr)
+            time.sleep(30 * (essai + 1))
 
 def main():
     ap = argparse.ArgumentParser()
