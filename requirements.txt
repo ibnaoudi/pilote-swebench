@@ -60,6 +60,7 @@ pytz==2026.6
 PyYAML==6.0.5
 requests==2.34.2
 rich==15.0.0
+ruff==0.17.8
 shellingham==1.5.4
 six==1.17.0
 smmap==5.0.3
