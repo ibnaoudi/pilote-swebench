@@ -1,0 +1,37 @@
+name: preuve-a
+on:
+  workflow_dispatch:
+    inputs:
+      tache:
+        description: "identifiant de la tâche"
+        default: astropy__astropy-12907
+        required: true
+      essais:
+        description: "nombre maximal d'essais"
+        default: "2"
+        required: true
+      verif_gold:
+        description: "contrôle avec gold patch (hors échantillon)"
+        type: boolean
+        default: true
+jobs:
+  generer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.10"}
+      - run: pip install -r requirements.txt
+      - name: Générer et valider le test
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          TACHE: ${{ inputs.tache }}
+          ESSAIS: ${{ inputs.essais }}
+          OPTION: ${{ inputs.verif_gold && '--verif-gold' || '' }}
+        run: python -u preuve_a.py "$TACHE" --essais "$ESSAIS" $OPTION
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preuve-a-${{ inputs.tache }}
+          path: results/preuve_a/
