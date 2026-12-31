@@ -1,0 +1,25 @@
+name: fumee
+on: workflow_dispatch
+jobs:
+  gold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.10"}
+      - run: pip install -r requirements.txt
+      - run: >
+          python -m swebench.harness.run_evaluation
+          -d SWE-bench/SWE-bench_Verified
+          -i astropy__astropy-12907
+          -p gold --max_workers 1 -id fumee
+      - name: Vérifier que la tâche est résolue
+        run: python -c "import json; r=json.load(open('gold.fumee.json')); assert r['resolved_instances']==1, r"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fumee
+          path: |
+            logs/
+            gold.fumee.json
