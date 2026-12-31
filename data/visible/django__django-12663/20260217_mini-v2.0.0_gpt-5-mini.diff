@@ -1,0 +1,43 @@
+diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py
+index caa03665ea..73231eb632 100644
+--- a/django/db/models/fields/__init__.py
++++ b/django/db/models/fields/__init__.py
+@@ -801,9 +801,37 @@ class Field(RegisterLookupMixin):
+         return getattr(model_instance, self.attname)
+ 
+     def get_prep_value(self, value):
+-        """Perform preliminary non-db specific value checks and conversions."""
++        """Perform preliminary non-db specific value checks and conversions.
++
++        Also unwrap LazyObject wrappers (e.g. SimpleLazyObject) so that
++        downstream type conversions (int(), str(), etc.) operate on the
++        underlying object rather than the wrapper proxy. This mirrors the
++        handling for lazy Promise objects above.
++        """
++        # Import locally to avoid top-level import side effects.
++        from django.utils.functional import Promise, LazyObject, empty as _empty
++
+         if isinstance(value, Promise):
+             value = value._proxy____cast()
++
++        # Unwrap LazyObject-based wrappers (SimpleLazyObject). If the
++        # underlying object hasn't been set up yet, trigger the setup so
++        # that subsequent conversions receive the real object.
++        if isinstance(value, LazyObject):
++            try:
++                wrapped = value._wrapped
++            except Exception:
++                wrapped = None
++            if wrapped is _empty:
++                try:
++                    value._setup()
++                except Exception:
++                    return value
++            try:
++                value = value._wrapped
++            except Exception:
++                pass
++
+         return value
+ 
+     def get_db_prep_value(self, value, connection, prepared=False):

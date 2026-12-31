@@ -1,0 +1,20 @@
+diff --git a/sympy/core/add.py b/sympy/core/add.py
+index 83a5f2aed..433f37836 100644
+--- a/sympy/core/add.py
++++ b/sympy/core/add.py
+@@ -558,9 +558,13 @@ def _eval_is_zero(self):
+             return None
+         b = self.func(*nz)
+         if b.is_zero:
+-            if not im_or_z and not im:
++            # If the non-imaginary (real) part of the sum is zero we need to
++            # inspect the real and imaginary parts of the whole expression
++            # because pure-imaginary terms may still cancel each other out.
++            re_part, im_part = self.as_real_imag()
++            if re_part.is_zero is True and im_part.is_zero is True:
+                 return True
+-            if im and not im_or_z:
++            if re_part.is_zero is False or im_part.is_zero is False:
+                 return False
+         if b.is_zero is False:
+             return False

@@ -1,0 +1,73 @@
+diff --git a/django/db/models/sql/compiler.py b/django/db/models/sql/compiler.py
+index eaccc96d7d..0f1c0d23c4 100644
+--- a/django/db/models/sql/compiler.py
++++ b/django/db/models/sql/compiler.py
+@@ -19,6 +19,40 @@ from django.utils.hashable import make_hashable
+ 
+ FORCE = object()
+ 
++def _get_ordering_for_expression(expr, default_order, prefix):
++    """
++    Return the ordering item prefixing any F() references in expressions with
++    the path to the related model.
++    """
++    from django.db.models import F
++    
++    def prefix_f_references(expression, prefix):
++        """Recursively prefix F() references in an expression."""
++        if isinstance(expression, F):
++            return F(prefix + LOOKUP_SEP + expression.name)
++        if hasattr(expression, 'get_source_expressions'):
++            cloned = expression.copy()
++            source_expressions = cloned.get_source_expressions()
++            new_source_expressions = [
++                prefix_f_references(source, prefix) if source else source
++                for source in source_expressions
++            ]
++            cloned.set_source_expressions(new_source_expressions)
++            return cloned
++        return expression
++    
++    if isinstance(expr, OrderBy):
++        prefixed = prefix_f_references(expr, prefix)
++    else:
++        prefixed = prefix_f_references(expr, prefix)
++        prefixed = prefixed.asc()
++    
++    if default_order == 'DESC':
++        prefixed = prefixed.copy()
++        prefixed.reverse_ordering()
++    
++    return prefixed
++
+ 
+ class SQLCompiler:
+     def __init__(self, query, connection, using):
+@@ -712,7 +746,7 @@ class SQLCompiler:
+         # If we get to this point and the field is a relation to another model,
+         # append the default ordering for that model unless the attribute name
+         # of the field is specified.
+-        if field.is_relation and opts.ordering and getattr(field, 'attname', None) != name:
++        if field.is_relation and opts.ordering and getattr(field, 'attname', None) != pieces[-1]:
+             # Firstly, avoid infinite loops.
+             already_seen = already_seen or set()
+             join_tuple = tuple(getattr(self.query.alias_map[j], 'join_cols', None) for j in joins)
+@@ -722,8 +756,16 @@ class SQLCompiler:
+ 
+             results = []
+             for item in opts.ordering:
+-                results.extend(self.find_ordering_name(item, opts, alias,
+-                                                       order, already_seen))
++                if hasattr(item, 'resolve_expression'):
++                    # Expression-based ordering needs F() references prefixed
++                    # with the path to the related model.
++                    item = _get_ordering_for_expression(item, order, name)
++                    results.append((item, False))
++                elif item == '?':
++                    results.append((OrderBy(Random()), False))
++                else:
++                    results.extend(self.find_ordering_name(item, opts, alias,
++                                                           order, already_seen))
+             return results
+         targets, alias, _ = self.query.trim_joins(targets, joins, path)
+         return [(OrderBy(transform_function(t, alias), descending=descending), False) for t in targets]

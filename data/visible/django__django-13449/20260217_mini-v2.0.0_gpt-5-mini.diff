@@ -1,0 +1,29 @@
+diff --git a/django/db/models/expressions.py b/django/db/models/expressions.py
+index 90d90119d0..9e3e4e4e68 100644
+--- a/django/db/models/expressions.py
++++ b/django/db/models/expressions.py
+@@ -1327,10 +1327,22 @@ class Window(Expression):
+         params.extend(window_params)
+         template = template or self.template
+ 
+-        return template % {
++        full_sql = template % {
+             'expression': expr_sql,
+             'window': ''.join(window_sql).strip()
+-        }, params
++        }
++        # SQLite requires the CAST to be applied to the entire expression
++        # including the OVER() clause for DecimalField output. If the
++        # source expression is a DecimalField and we're on sqlite, wrap the
++        # full window expression in CAST(... AS NUMERIC).
++        try:
++            if connection.vendor == 'sqlite' and self.source_expression.output_field.get_internal_type() == 'DecimalField':
++                full_sql = 'CAST(%s AS NUMERIC)' % full_sql
++        except Exception:
++            # If we can't determine the field type, fall back to default.
++            pass
++
++        return full_sql, params
+ 
+     def __str__(self):
+         return '{} OVER ({}{}{})'.format(

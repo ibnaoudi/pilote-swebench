@@ -1,0 +1,44 @@
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index b984bd4ff..1f1da6983 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -647,17 +647,36 @@ class Documenter:
+                     if membername in self.options.special_members:
+                         keep = has_doc or self.options.undoc_members
+             elif (namespace, membername) in attr_docs:
++                pm = self.options.private_members
+                 if want_all and isprivate:
+                     # ignore members whose name starts with _ by default
+-                    keep = self.options.private_members
++                    if pm is ALL:
++                        keep = True
++                    elif pm:
++                        # pm may be a list of names
++                        try:
++                            keep = membername in pm
++                        except TypeError:
++                            keep = bool(pm)
++                    else:
++                        keep = False
+                 else:
+                     # keep documented attributes
+                     keep = True
+                 isattr = True
+             elif want_all and isprivate:
+                 # ignore members whose name starts with _ by default
+-                keep = self.options.private_members and \
+-                    (has_doc or self.options.undoc_members)
++                pm = self.options.private_members
++                if pm is ALL:
++                    keep = has_doc or self.options.undoc_members
++                elif pm:
++                    try:
++                        keep = (membername in pm) and (has_doc or self.options.undoc_members)
++                    except TypeError:
++                        keep = bool(pm) and (has_doc or self.options.undoc_members)
++                else:
++                    keep = False
++
+             else:
+                 if self.options.members is ALL and is_filtered_inherited_member(membername):
+                     keep = False

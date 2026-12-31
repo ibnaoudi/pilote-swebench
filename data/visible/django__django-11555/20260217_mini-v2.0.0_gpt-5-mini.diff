@@ -1,0 +1,33 @@
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+index e15e64cde4..8117b9be96 100644
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -2214,11 +2214,25 @@ def get_order_dir(field, default='ASC'):
+     Return the field name and direction for an order specification. For
+     example, '-foo' is returned as ('foo', 'DESC').
+ 
+-    The 'default' param is used to indicate which way no prefix (or a '+'
+-    prefix) should sort. The '-' prefix always sorts the opposite way.
++    The 'default' param is used to indicate which way no prefix (or a '+')
++    prefix should sort. The '-' prefix always sorts the opposite way.
+     """
++    # If an expression was passed (for example, an OrderBy instance from
++    # Meta.ordering), handle it here rather than assuming a string-like
++    # object. OrderBy carries its own direction information via the
++    # `descending` attribute; other expressions don't encode direction and
++    # should use the default.
+     dirn = ORDER_DIR[default]
+-    if field[0] == '-':
++    # Expressions (subclasses of BaseExpression) are not subscriptable and
++    # shouldn't be treated as string references. If it's an OrderBy, use its
++    # descending flag to determine direction. Otherwise, return the expression
++    # itself with the default direction.
++    if isinstance(field, BaseExpression):
++        if getattr(field, 'descending', False):
++            return field, dirn[1]
++        return field, dirn[0]
++    # Fallback for string-like fields (the common case).
++    if field and field[0] == '-':
+         return field[1:], dirn[1]
+     return field, dirn[0]
+ 

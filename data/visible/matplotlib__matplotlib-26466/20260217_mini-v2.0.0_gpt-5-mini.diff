@@ -1,0 +1,24 @@
+diff --git a/lib/matplotlib/text.py b/lib/matplotlib/text.py
+index d4922fc517..bfe264507a 100644
+--- a/lib/matplotlib/text.py
++++ b/lib/matplotlib/text.py
+@@ -1456,7 +1456,18 @@ class _AnnotationBase:
+                  xycoords='data',
+                  annotation_clip=None):
+ 
+-        self.xy = xy
++        # Copy the passed-in *xy* to avoid keeping a reference to a
++        # user-owned mutable object (e.g. a numpy array).  If we kept a
++        # reference, in-place mutations of the original array after
++        # construction would unexpectedly move the annotation arrow/point
++        # (see issue reported in PR).  Converting to a numpy array also
++        # ensures consistent indexing semantics.
++        try:
++            self.xy = np.asarray(xy).copy()
++        except Exception:
++            # If conversion to an array fails (for some custom sequence),
++            # fall back to storing an immutable tuple.
++            self.xy = (xy[0], xy[1])
+         self.xycoords = xycoords
+         self.set_annotation_clip(annotation_clip)
+ 

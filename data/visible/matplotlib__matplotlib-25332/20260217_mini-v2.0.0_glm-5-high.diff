@@ -1,0 +1,42 @@
+diff --git a/lib/matplotlib/cbook.py b/lib/matplotlib/cbook.py
+index c9699b2e21..fc3b377198 100644
+--- a/lib/matplotlib/cbook.py
++++ b/lib/matplotlib/cbook.py
+@@ -846,6 +846,37 @@ class Grouper:
+         siblings = self._mapping.get(weakref.ref(a), [weakref.ref(a)])
+         return [x() for x in siblings]
+ 
++    def __getstate__(self):
++        """Convert weak references to actual objects for pickling."""
++        self.clean()
++        # Convert the mapping from weak references to actual objects
++        # Each group is stored as a list of objects
++        groups = []
++        seen_groups = set()
++        for group in self._mapping.values():
++            group_id = id(group)
++            if group_id not in seen_groups:
++                seen_groups.add(group_id)
++                # Convert weak references to actual objects
++                actual_objects = [ref() for ref in group if ref() is not None]
++                if actual_objects:
++                    groups.append(actual_objects)
++        return {'groups': groups}
++
++    def __setstate__(self, state):
++        """Restore weak references from pickled objects."""
++        groups = state.get('groups', [])
++        # Rebuild the mapping with weak references
++        self._mapping = {}
++        for group in groups:
++            if group:
++                # Create a list of weak references for this group
++                refs = [weakref.ref(obj) for obj in group]
++                # Add all refs to the mapping, pointing to the same list
++                for ref in refs:
++                    self._mapping[ref] = refs
++
++
+ 
+ class GrouperView:
+     """Immutable view over a `.Grouper`."""

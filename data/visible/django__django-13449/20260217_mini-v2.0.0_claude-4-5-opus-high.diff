@@ -1,0 +1,42 @@
+diff --git a/django/db/models/expressions.py b/django/db/models/expressions.py
+index 90d90119d0..6736ecf6f6 100644
+--- a/django/db/models/expressions.py
++++ b/django/db/models/expressions.py
+@@ -1346,6 +1346,37 @@ class Window(Expression):
+     def get_group_by_cols(self, alias=None):
+         return []
+ 
++    def as_sqlite(self, compiler, connection, **extra_context):
++        if isinstance(self.output_field, fields.DecimalField):
++            # Utilize the non-CAST version of as_sql() for SQLite to prevent
++            # the CAST from being applied on the source expression, which 
++            # would create invalid SQL like: CAST(LAG(...) AS NUMERIC) OVER (...)
++            # The CAST should wrap the entire window expression instead.
++            copy = self.copy()
++            source_expressions = copy.get_source_expressions()
++            original_source = source_expressions[0]
++            
++            # Wrap the source expression to bypass SQLiteNumericMixin.as_sqlite
++            class WrapperExpression:
++                def __init__(self, expression):
++                    self.expression = expression
++                    self.output_field = expression.output_field
++                    
++                def as_sql(self, compiler, connection):
++                    # Call as_sql on the original expression, not as_sqlite
++                    return self.expression.as_sql(compiler, connection)
++                    
++                def resolve_expression(self, *args, **kwargs):
++                    return self
++            
++            wrapper = WrapperExpression(original_source)
++            source_expressions[0] = wrapper
++            copy.set_source_expressions(source_expressions)
++            
++            sql, params = copy.as_sql(compiler, connection, **extra_context)
++            return 'CAST(%s AS NUMERIC)' % sql, params
++        return self.as_sql(compiler, connection, **extra_context)
++
+ 
+ class WindowFrame(Expression):
+     """

@@ -1,0 +1,37 @@
+diff --git a/sklearn/utils/_set_output.py b/sklearn/utils/_set_output.py
+index 335773c6a..79f0b51cf 100644
+--- a/sklearn/utils/_set_output.py
++++ b/sklearn/utils/_set_output.py
+@@ -55,10 +55,31 @@ def _wrap_in_pandas_container(
+     if isinstance(data_to_wrap, pd.DataFrame):
+         if columns is not None:
+             data_to_wrap.columns = columns
++        # Only set the index if its length matches the output's length.
++        # If they differ (e.g. when a transformer aggregates rows), we avoid
++        # forcing an index with mismatching length which would raise a
++        # ValueError in pandas. In that case we preserve the transformer's
++        # own index.
+         if index is not None:
+-            data_to_wrap.index = index
++            try:
++                if len(data_to_wrap) == len(index):
++                    data_to_wrap.index = index
++            except Exception:
++                # If length is not defined or comparison fails, do not set
++                # the index.
++                pass
+         return data_to_wrap
+ 
++    # For non-DataFrame outputs (ndarray, Series, ...), only pass the
++    # original input index to the DataFrame constructor if the lengths
++    # match. Otherwise, omit the index to avoid a Length mismatch error.
++    if index is not None:
++        try:
++            if len(data_to_wrap) != len(index):
++                index = None
++        except Exception:
++            index = None
++
+     return pd.DataFrame(data_to_wrap, index=index, columns=columns)
+ 
+ 

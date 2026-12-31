@@ -1,0 +1,30 @@
+diff --git a/requests/models.py b/requests/models.py
+index 9926045..41e3b62 100644
+--- a/requests/models.py
++++ b/requests/models.py
+@@ -386,12 +386,24 @@ class PreparedRequest(RequestEncodingMixin, RequestHooksMixin):
+         self.body = body
+ 
+     def prepare_content_length(self, body):
++        # Only set Content-Length if a body is present. Some servers
++        # (notably some Amazon front-ends) will reject requests that
++        # unnecessarily include a Content-Length header on methods that
++        # do not have a body (e.g. GET). If no body is provided, ensure
++        # the header is not present.
++        if body is None:
++            # Remove any existing Content-Length header if present.
++            if 'Content-Length' in self.headers:
++                del self.headers['Content-Length']
++            return
++
++        # Otherwise compute length for provided body-like objects.
+         self.headers['Content-Length'] = '0'
+         if hasattr(body, 'seek') and hasattr(body, 'tell'):
+             body.seek(0, 2)
+             self.headers['Content-Length'] = str(body.tell())
+             body.seek(0, 0)
+-        elif body is not None:
++        else:
+             self.headers['Content-Length'] = str(len(body))
+ 
+     def prepare_auth(self, auth):

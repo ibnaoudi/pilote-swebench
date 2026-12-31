@@ -1,0 +1,21 @@
+diff --git a/lib/matplotlib/cbook.py b/lib/matplotlib/cbook.py
+index c9699b2e21..94f4449308 100644
+--- a/lib/matplotlib/cbook.py
++++ b/lib/matplotlib/cbook.py
+@@ -846,6 +846,16 @@ class Grouper:
+         siblings = self._mapping.get(weakref.ref(a), [weakref.ref(a)])
+         return [x() for x in siblings]
+ 
++    def __getstate__(self):
++        return {'_mapping': {k(): [ref() for ref in v] for k, v in self._mapping.items()}}
++
++    def __setstate__(self, state):
++        self._mapping = {}
++        for k, v in state['_mapping'].items():
++            group = [weakref.ref(x) for x in v]
++            for ref in group:
++                self._mapping[ref] = group
++
+ 
+ class GrouperView:
+     """Immutable view over a `.Grouper`."""

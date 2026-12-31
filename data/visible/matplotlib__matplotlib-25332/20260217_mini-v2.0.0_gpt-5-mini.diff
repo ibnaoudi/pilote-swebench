@@ -1,0 +1,38 @@
+diff --git a/lib/matplotlib/cbook.py b/lib/matplotlib/cbook.py
+index c9699b2e21..0610673319 100644
+--- a/lib/matplotlib/cbook.py
++++ b/lib/matplotlib/cbook.py
+@@ -840,6 +840,33 @@ class Grouper:
+         for group in unique_groups.values():
+             yield [x() for x in group]
+ 
++    def __getstate__(self):
++        """
++        Prepare a picklable state for the Grouper.
++
++        Weakrefs are not picklable, so we serialize the live objects in each
++        group. Dead references are dropped.
++        """
++        groups = []
++        for group in {id(g): g for g in self._mapping.values()}.values():
++            objs = [r() for r in group if r() is not None]
++            if objs:
++                groups.append(objs)
++        return {"_groups": groups}
++
++    def __setstate__(self, state):
++        """
++        Restore a Grouper from the pickled state.
++
++        Rebuild the internal weakref mapping from the serialized groups.
++        """
++        self._mapping = {}
++        for group in state.get("_groups", []):
++            refs = [weakref.ref(obj) for obj in group]
++            for r in refs:
++                # all refs in this group map to the same underlying list
++                self._mapping.setdefault(r, refs)
++
+     def get_siblings(self, a):
+         """Return all of the items joined with *a*, including itself."""
+         self.clean()

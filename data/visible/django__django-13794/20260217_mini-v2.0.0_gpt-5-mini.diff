@@ -1,0 +1,25 @@
+diff --git a/django/template/defaultfilters.py b/django/template/defaultfilters.py
+index 1c844580c6..8ec5676f09 100644
+--- a/django/template/defaultfilters.py
++++ b/django/template/defaultfilters.py
+@@ -679,6 +679,20 @@ def add(value, arg):
+     except (ValueError, TypeError):
+         try:
+             return value + arg
++        except TypeError:
++            # If one of the operands is a lazy translation (a Promise),
++            # coercing to str will force evaluation and allow
++            # concatenation (e.g. a regular str + lazy proxy).
++            try:
++                from django.utils.functional import Promise
++            except Exception:
++                Promise = None
++            if Promise is not None and (isinstance(value, Promise) or isinstance(arg, Promise)):
++                try:
++                    return str(value) + str(arg)
++                except Exception:
++                    return ''
++            return ''
+         except Exception:
+             return ''
+ 
