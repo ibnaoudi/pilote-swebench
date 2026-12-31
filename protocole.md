@@ -3,3 +3,7 @@
   la meilleure, la médiane (la plus basse des deux si nombre pair) et la moins bonne au score officiel.
 - Tâches : 20, tirage aléatoire (graine 20261230) parmi les tâches communes avec patch et rapport.
 - Aucune exclusion après tirage ; patchs vides ou inapplicables comptés et signalés.
+
+## Modification : modèle de la preuve B
+- Gemini 4 Hydrogen remplacé par Gemini Helium : les générations Hydrogen dépassaient le délai.
+- Les 3 patchs jugés par Hydrogen sont écartés ; les 60 sont jugés par Helium, mêmes prompts.

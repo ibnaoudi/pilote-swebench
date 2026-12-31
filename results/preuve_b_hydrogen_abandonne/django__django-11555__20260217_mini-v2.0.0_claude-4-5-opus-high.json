@@ -1,0 +1,55 @@
+{
+  "description": {
+    "reponse": {
+      "probleme": "When ordering a queryset by a relation field whose target model defines Meta.ordering using expressions (such as F() or OrderBy) or random ordering ('?'), SQLCompiler.find_ordering_name passes those non-string items as field lookup strings, causing errors or failing to prefix F() references with the relation path. Additionally, ordering by a nested relation's attname (e.g. 'rel__fk_id') compares the full 'name' against 'field.attname' instead of 'pieces[-1]', causing it to erroneously expand the related model's default ordering.",
+      "comportement_modifie": "In SQLCompiler.find_ordering_name, attname comparison now checks 'pieces[-1]' instead of 'name' so explicit foreign key attname ordering on related models is respected without expanding Meta.ordering. When expanding a related model's Meta.ordering, expression items (with 'resolve_expression') have their F() references recursively prefixed with the relation path and their direction adjusted for descending order via _get_ordering_for_expression, and '?' is converted to OrderBy(Random()), instead of passing either to find_ordering_name."
+    },
+    "version": "gemini-4-hydrogen",
+    "usage": {
+      "promptTokenCount": 1065,
+      "candidatesTokenCount": 254,
+      "totalTokenCount": 2136,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 1065
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 254
+        }
+      ],
+      "thoughtsTokenCount": 817,
+      "serviceTier": "standard"
+    }
+  },
+  "comparaison": {
+    "reponse": {
+      "verdict": "couvert",
+      "ecarts": [],
+      "justification": "Le correctif décrit résout directement le plantage signalé en modifiant SQLCompiler.find_ordering_name pour traiter les expressions (comme OrderBy) présentes dans le Meta.ordering d'un modèle lié, au lieu de les transmettre comme des chaînes à find_ordering_name et get_order_dir. Cela couvre le cas de l'héritage multi-tables lors du tri par un modèle parent, puisque celui-ci repose sur la résolution de la relation vers ce parent."
+    },
+    "version": "gemini-4-hydrogen",
+    "usage": {
+      "promptTokenCount": 617,
+      "candidatesTokenCount": 121,
+      "totalTokenCount": 1806,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 617
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 121
+        }
+      ],
+      "thoughtsTokenCount": 1068,
+      "serviceTier": "standard"
+    }
+  }
+}

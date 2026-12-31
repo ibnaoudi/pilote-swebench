@@ -1,0 +1,55 @@
+{
+  "description": {
+    "reponse": {
+      "probleme": "get_order_dir() assumed its `field` argument was always a non-empty subscriptable string, causing a TypeError when passed a BaseExpression (such as an OrderBy expression from Meta.ordering) and an IndexError when passed an empty string.",
+      "comportement_modifie": "When `field` is a BaseExpression instance, get_order_dir() no longer indexes it with `field[0]`, and instead returns `(field, dirn[1])` if `getattr(field, 'descending', False)` is true or `(field, dirn[0])` otherwise. For non-expression values, `field[0] == '-'` is now only evaluated if `field` is truthy, returning `(field, dirn[0])` for empty values instead of raising an IndexError."
+    },
+    "version": "gemini-4-hydrogen",
+    "usage": {
+      "promptTokenCount": 659,
+      "candidatesTokenCount": 184,
+      "totalTokenCount": 1433,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 659
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 184
+        }
+      ],
+      "thoughtsTokenCount": 590,
+      "serviceTier": "standard"
+    }
+  },
+  "comparaison": {
+    "reponse": {
+      "verdict": "couvert",
+      "ecarts": [],
+      "justification": "Le correctif modifie la fonction get_order_dir() afin qu'elle gère les instances de BaseExpression (telles que OrderBy issues de Meta.ordering) sans tenter de les indexer comme des chaînes de caractères. Cela corrige directement l'erreur signalée lors de l'utilisation d'expressions de requête dans Meta.ordering avec order_by()."
+    },
+    "version": "gemini-4-hydrogen",
+    "usage": {
+      "promptTokenCount": 547,
+      "candidatesTokenCount": 103,
+      "totalTokenCount": 1206,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 547
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 103
+        }
+      ],
+      "thoughtsTokenCount": 556,
+      "serviceTier": "standard"
+    }
+  }
+}

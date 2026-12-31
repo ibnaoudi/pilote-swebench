@@ -3,7 +3,7 @@ Usage : python preuve_b.py --max 1   (essai), puis python preuve_b.py"""
 import argparse, json, sys, time, urllib.error, urllib.request
 from pathlib import Path
 
-MODELE = "gemini-4-hydrogen"
+MODELE = "gemini-helium"
 URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODELE}:generateContent"
 PAUSE = 13  # secondes entre deux appels (environ 5 par minute)
 VERDICTS = {"couvert", "partiel", "non_couvert", "incertain"}

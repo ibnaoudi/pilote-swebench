@@ -1,0 +1,55 @@
+{
+  "description": {
+    "reponse": {
+      "probleme": "When ordering a query by a related field whose target model uses expression objects (such as OrderBy, Value, or other resolvable expressions) in its ordering, query compilation fails: get_order_dir() attempts to index non-string objects with field[0], SQLCompiler.find_ordering_name() attempts to split expressions as string lookup paths, and SQLCompiler.get_order_by() propagates FieldError when resolving ordering expressions that reference fields not found on the query's model.",
+      "comportement_modifie": "1. get_order_dir() checks isinstance(field, str) before indexing field[0], returning (field, dirn[0]) as-is for non-string expressions. 2. SQLCompiler.find_ordering_name() handles objects with resolve_expression by wrapping Value instances in Cast(name, name.output_field), converting non-OrderBy expressions via .asc(), reversing ordering on a copy when not self.query.standard_ordering, and returning [(name, False)] instead of splitting on LOOKUP_SEP. 3. SQLCompiler.get_order_by() catches FieldError during expr.resolve_expression() and skips that ordering expression instead of failing."
+    },
+    "version": "gemini-4-hydrogen",
+    "usage": {
+      "promptTokenCount": 948,
+      "candidatesTokenCount": 266,
+      "totalTokenCount": 2569,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 948
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 266
+        }
+      ],
+      "thoughtsTokenCount": 1355,
+      "serviceTier": "standard"
+    }
+  },
+  "comparaison": {
+    "reponse": {
+      "verdict": "couvert",
+      "ecarts": [],
+      "justification": "La description couvre directement le crash signalé dans l'issue, car elle corrige `get_order_dir()` pour qu'il accepte les expressions non textuelles comme `OrderBy` sans tenter d'indexer `field[0]`. De plus, l'adaptation de `SQLCompiler.find_ordering_name()` et la gestion de `FieldError` dans `SQLCompiler.get_order_by()` permettent de traiter correctement les expressions de `Meta.ordering` lors d'un tri via un modèle lié (comme un modèle parent en héritage multi-table)."
+    },
+    "version": "gemini-4-hydrogen",
+    "usage": {
+      "promptTokenCount": 629,
+      "candidatesTokenCount": 141,
+      "totalTokenCount": 1592,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 629
+        }
+      ],
+      "candidatesTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 141
+        }
+      ],
+      "thoughtsTokenCount": 822,
+      "serviceTier": "standard"
+    }
+  }
+}
