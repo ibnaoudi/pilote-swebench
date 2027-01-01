@@ -1,0 +1,53 @@
+{
+  "tache": "astropy__astropy-12907",
+  "essais": [
+    {
+      "n": 1,
+      "script": "import sys\n\ntry:\n    import numpy as np\n    from astropy.modeling import models as m\n    from astropy.modeling.separable import separability_matrix\nexcept Exception as exc:\n    print(f\"SETUP ERROR: {exc}\")\n    sys.exit(2)\n\ntry:\n    cm = m.Linear1D(10) & m.Linear1D(5)\n    nested = m.Pix2Sky_TAN() & cm\n    flat = m.Pix2Sky_TAN() & m.Linear1D(10) & m.Linear1D(5)\n\n    expected_cm = np.array([\n        [True, False],\n        [False, True],\n    ])\n    expected_combined = np.array([\n        [True, True, False, False],\n        [True, True, False, False],\n        [False, False, True, False],\n        [False, False, False, True],\n    ])\n\n    actual_cm = separability_matrix(cm)\n    actual_flat = separability_matrix(flat)\n    actual_nested = separability_matrix(nested)\n\n    if not np.array_equal(actual_cm, expected_cm):\n        print(\"UNEXPECTED: separability_matrix(cm) did not match expected diagonal matrix\")\n        print(actual_cm)\n        sys.exit(2)\n\n    if not np.array_equal(actual_flat, expected_combined):\n        print(\"UNEXPECTED: separability_matrix(flat) did not match expected matrix\")\n        print(actual_flat)\n        sys.exit(2)\n\n    if not np.array_equal(actual_nested, expected_combined):\n        print(\"Nested matrix:\")\n        print(actual_nested)\n        print(\"Expected matrix:\")\n        print(expected_combined)\n        print(\"RESULT: BUG\")\n        sys.exit(1)\n\n    nested_right_only = m.Linear1D(10) & cm\n    expected_three_linear = np.array([\n        [True, False, False],\n        [False, True, False],\n        [False, False, True],\n    ])\n    actual_three_linear = separability_matrix(nested_right_only)\n    if not np.array_equal(actual_three_linear, expected_three_linear):\n        print(\"Nested three-linear matrix:\")\n        print(actual_three_linear)\n        print(\"Expected matrix:\")\n        print(expected_three_linear)\n        print(\"RESULT: BUG\")\n        sys.exit(1)\n\n    print(\"RESULT: OK\")\n    sys.exit(0)\nexcept Exception as exc:\n    print(f\"UNEXPECTED ERROR: {exc}\")\n    sys.exit(2)\n",
+      "valide": true,
+      "avant": [
+        {
+          "etat": "bug",
+          "code": 1,
+          "sortie": "Nested matrix:\n[[ True  True False False]\n [ True  True False False]\n [False False  True  True]\n [False False  True  True]]\nExpected matrix:\n[[ True  True False False]\n [ True  True False False]\n [False False  True False]\n [False False False  True]]\nRESULT: BUG\n"
+        },
+        {
+          "etat": "bug",
+          "code": 1,
+          "sortie": "Nested matrix:\n[[ True  True False False]\n [ True  True False False]\n [False False  True  True]\n [False False  True  True]]\nExpected matrix:\n[[ True  True False False]\n [ True  True False False]\n [False False  True False]\n [False False False  True]]\nRESULT: BUG\n"
+        }
+      ],
+      "comportement": "Vérifie que separability_matrix calcule correctement la séparabilité pour un CompoundModel imbriqué à droite de l'opérateur '&'.",
+      "usage": {
+        "promptTokenCount": 18087,
+        "candidatesTokenCount": 717,
+        "totalTokenCount": 19865,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 18087
+          }
+        ],
+        "candidatesTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 717
+          }
+        ],
+        "thoughtsTokenCount": 1061,
+        "serviceTier": "standard"
+      }
+    }
+  ],
+  "retenu": 1,
+  "fichiers": [
+    "astropy/modeling/separable.py",
+    "astropy/modeling/core.py"
+  ],
+  "modele": "gemini-helium",
+  "verif_gold": {
+    "etat": "ok",
+    "code": 0,
+    "sortie": "RESULT: OK\n"
+  }
+}
