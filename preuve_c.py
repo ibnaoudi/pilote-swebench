@@ -36,14 +36,18 @@ def choisir(diff, existants):
             choisis |= {f for f in existants if f.startswith(prefixe) and f.count("/") == prefixe.count("/")}
     return sorted(choisis)
 
-def tester(image, tests, patch=None, django=False):
+def tester(image, tests, patch=None, outil="pytest"):
     with tempfile.TemporaryDirectory() as tmp:
         Path(tmp).chmod(0o755)
         cmd = ACTIVER
         if patch:
             Path(tmp, "p.diff").write_text(patch, encoding="utf-8")
             cmd += "{ git apply /essai/p.diff || exit 3; } && "
-        if django:  # suite complète ; sortie texte, un test par ligne
+        if outil == "sympy":
+            liste = " ".join(f"'{t}'" for t in tests)
+            cmd += f"PYTHONWARNINGS=ignore::UserWarning,ignore::SyntaxWarning bin/test -C --verbose {liste} 2>&1; true"
+            return lire_sympy(docker(image, cmd, tmp))
+        if outil == "django":  # suite complète ; sortie texte, un test par ligne
             cmd += "export LANG=C.UTF-8; python tests/runtests.py --settings=test_sqlite --parallel 1 -v 2 2>&1; true"
             return lire_django(docker(image, cmd, tmp))
         liste = " ".join(f"'{t}'" for t in tests)
@@ -70,19 +74,34 @@ def lire_django(r):
             courant = None
     return reussis, r.stdout[-2000:]
 
-def evaluer(image, existants, diff, django=False):
+def lire_sympy(r):
+    if r.returncode != 0 or "tests finished:" not in r.stdout:
+        return None, f"code {r.returncode} : {r.stdout[-3000:]}"
+    reussis, fichier = set(), ""
+    for ligne in r.stdout.splitlines():
+        m = re.match(r"(\S+\.py)\[\d+\]", ligne)
+        if m:
+            fichier = m.group(1)
+        m = re.match(r"(test_\w+) ok\b", ligne)
+        if m:
+            reussis.add(f"{fichier}::{m.group(1)}")
+    return reussis, r.stdout[-2000:]
+
+def evaluer(image, existants, diff, outil, memoire):
     diff = sans_tests(diff)
     if not diff:
         return {"etat": "patch_vide"}
-    tests = ["suite complète"] if django else choisir(diff, existants)
+    tests = ["suite complète"] if outil == "django" else choisir(diff, existants)
     if not tests:
         return {"etat": "aucun_test"}
-    un, journal1 = tester(image, tests, django=django)
-    deux, journal2 = tester(image, tests, django=django)
+    cle = tuple(tests)  # les exécutions "avant" servent aux trois patchs
+    if cle not in memoire:
+        memoire[cle] = (tester(image, tests, outil=outil), tester(image, tests, outil=outil))
+    (un, journal1), (deux, journal2) = memoire[cle]
     if un is None or deux is None:
         return {"etat": "echec_avant", "tests": tests, "journal": journal1 if un is None else journal2}
     stables = un & deux  # réussis deux fois avant patch
-    apres, journal = tester(image, tests, diff, django)
+    apres, journal = tester(image, tests, diff, outil)
     if apres is None:
         return {"etat": "echec_apres", "tests": tests, "reussis_avant": len(stables), "journal": journal}
     casses = sorted(stables - apres)
@@ -98,9 +117,10 @@ def main():
     if args.gold and args.tache in echantillon:
         sys.exit("Refus : pas de gold patch sur une tâche de l'échantillon.")
     d = load_swebench_dataset("SWE-bench/SWE-bench_Verified", "test", [args.tache])[0]
-    django = d["repo"] == "django/django"
-    voisins = ("astropy/astropy", "matplotlib/matplotlib", "scikit-learn/scikit-learn")
-    if not django and d["repo"] not in voisins:
+    outils = {"django/django": "django", "sympy/sympy": "sympy", "astropy/astropy": "pytest",
+              "matplotlib/matplotlib": "pytest", "scikit-learn/scikit-learn": "pytest"}
+    outil = outils.get(d["repo"])
+    if not outil:
         sys.exit("Dépôt pas encore pris en charge.")
     patchs = {"gold": d["patch"]} if args.gold else {
         f.stem: f.read_text(encoding="utf-8") for f in sorted(Path("data/visible", args.tache).glob("*.diff"))}
@@ -109,10 +129,10 @@ def main():
     subprocess.run(["docker", "pull", "-q", image], check=True)
     existants = set(docker(image, "git ls-files '*.py'").stdout.split())
     sortie = Path("results/preuve_c"); sortie.mkdir(parents=True, exist_ok=True)
-    res = {}
+    res, memoire = {}, {}
     for nom, diff in patchs.items():
         debut = time.time()
-        res[nom] = evaluer(image, existants, diff, django)
+        res[nom] = evaluer(image, existants, diff, outil, memoire)
         res[nom]["duree_s"] = round(time.time() - debut)
         r = res[nom]
         print(nom, r["etat"], "| réussis avant :", r.get("reussis_avant"), "| cassés :", len(r.get("casses", [])), "| durée (s) :", r["duree_s"])
