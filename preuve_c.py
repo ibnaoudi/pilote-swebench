@@ -137,6 +137,9 @@ def main():
     subprocess.run(["docker", "pull", "-q", image], check=True)
     existants = set(docker(image, "git ls-files '*.py'").stdout.split())
     sortie = Path("results/preuve_c"); sortie.mkdir(parents=True, exist_ok=True)
+    if outil == "suite:tests" and not any(f.startswith("tests/") for f in existants):
+        assert "test_requests.py" in existants, "fichier de tests introuvable"
+        outil = "suite:test_requests.py"  # anciennes versions de requests
     res, memoire = {}, {}
     for nom, diff in patchs.items():
         debut = time.time()
