@@ -105,6 +105,8 @@ def evaluer(image, existants, diff, outil, memoire):
     if un is None or deux is None:
         return {"etat": "echec_avant", "tests": tests, "journal": journal1 if un is None else journal2}
     stables = un & deux  # réussis deux fois avant patch
+    if not stables:  # rien à comparer : ce n'est pas "sans régression"
+        return {"etat": "echec_avant", "tests": tests, "reussis_avant": 0, "journal": journal1}
     apres, journal = tester(image, tests, diff, outil)
     if apres is None:
         return {"etat": "echec_apres", "tests": tests, "reussis_avant": len(stables), "journal": journal}
