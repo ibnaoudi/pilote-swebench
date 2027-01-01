@@ -51,7 +51,7 @@ def tester(image, tests, patch=None, outil="pytest"):
             cmd += "export LANG=C.UTF-8; python tests/runtests.py --settings=test_sqlite --parallel 1 -v 2 2>&1; true"
             return lire_django(docker(image, cmd, tmp))
         liste = " ".join(f"'{t}'" for t in tests)
-        option = "" if outil.startswith("suite:") else "-p no:cacheprovider"
+        option = "--continue-on-collection-errors" if outil.startswith("suite:") else "-p no:cacheprovider"
         cmd += f"{{ python -m pytest -q {option} --junitxml=/tmp/r.xml {liste} >&2; cat /tmp/r.xml; }}"
         r = docker(image, cmd, tmp)
     if r.returncode != 0 or not r.stdout.strip():
