@@ -4,7 +4,7 @@ on:
     inputs:
       tache:
         description: "identifiant de la tâche"
-        default: astropy__astropy-12907
+        default: django__django-11099
         required: true
       gold:
         description: "essai avec gold patch (hors échantillon)"
@@ -13,7 +13,7 @@ on:
 jobs:
   tester:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

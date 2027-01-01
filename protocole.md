@@ -12,3 +12,7 @@
 - Pour chaque module modifié : tests/test_<module>.py voisin ; sinon tous les test_*.py de ce dossier tests/.
 - Les modifications de tests du patch sont retirées. Tests lancés deux fois avant patch.
 - Régression : test réussi deux fois avant et non réussi après.
+
+## Preuve C : correction de la règle (avant tout passage sur l'échantillon)
+- matplotlib, scikit-learn, sympy : tests voisins du module modifié.
+- django, sphinx, pytest, requests : suite complète.
