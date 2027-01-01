@@ -1,0 +1,31 @@
+name: preuve-c
+on:
+  workflow_dispatch:
+    inputs:
+      tache:
+        description: "identifiant de la tâche"
+        default: astropy__astropy-12907
+        required: true
+      gold:
+        description: "essai avec gold patch (hors échantillon)"
+        type: boolean
+        default: true
+jobs:
+  tester:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.10"}
+      - run: pip install -r requirements.txt
+      - name: Tests avant et après
+        env:
+          TACHE: ${{ inputs.tache }}
+          OPTION: ${{ inputs.gold && '--gold' || '' }}
+        run: python -u preuve_c.py "$TACHE" $OPTION
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preuve-c-${{ inputs.tache }}
+          path: results/preuve_c/

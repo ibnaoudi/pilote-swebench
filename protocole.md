@@ -7,3 +7,8 @@
 ## Modification : modèle de la preuve B
 - Gemini 4 Hydrogen remplacé par Gemini Helium : les générations Hydrogen dépassaient le délai.
 - Les 3 patchs jugés par Hydrogen sont écartés ; les 60 sont jugés par Helium, mêmes prompts.
+
+## Preuve C : choix des tests
+- Pour chaque module modifié : tests/test_<module>.py voisin ; sinon tous les test_*.py de ce dossier tests/.
+- Les modifications de tests du patch sont retirées. Tests lancés deux fois avant patch.
+- Régression : test réussi deux fois avant et non réussi après.

@@ -1,0 +1,103 @@
+"""Preuve C : tests existants du dépôt, avant et après patch. Aucun modèle, aucune API."""
+import argparse, json, posixpath, re, subprocess, sys, tempfile
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from swebench.harness.utils import load_swebench_dataset, make_test_spec
+from preuve_d import est_test, fichiers
+
+ACTIVER = "source /opt/miniconda3/etc/profile.d/conda.sh && conda activate testbed && "
+
+def docker(image, commande, montage=None):
+    args = ["docker", "run", "--rm", "--network", "none", "-w", "/testbed"]
+    if montage:
+        args += ["-v", f"{montage}:/essai:ro"]
+    return subprocess.run(args + [image, "timeout", "900", "bash", "-c", commande],
+                          capture_output=True, text=True, errors="replace")
+
+def sans_tests(diff):
+    """Retire du patch les modifications de fichiers de tests."""
+    blocs = re.split(r"(?m)^(?=diff --git )", diff)
+    return "".join(b for b in blocs if b.startswith("diff --git ")
+                   and not any(p and est_test(p) for p in fichiers(b)[0]))
+
+def choisir(diff, existants):
+    """Règle : test_<module>.py à côté du module ; sinon tous les tests du dossier tests/ voisin."""
+    choisis = set()
+    for a, b in fichiers(diff):
+        p = a or b
+        if not p.endswith(".py"):
+            continue
+        dossier, nom = posixpath.split(p)
+        direct = posixpath.join(dossier, "tests", f"test_{nom}")
+        if direct in existants:
+            choisis.add(direct)
+        else:
+            prefixe = posixpath.join(dossier, "tests") + "/test_"
+            choisis |= {f for f in existants if f.startswith(prefixe) and f.count("/") == prefixe.count("/")}
+    return sorted(choisis)
+
+def tester(image, tests, patch=None):
+    with tempfile.TemporaryDirectory() as tmp:
+        Path(tmp).chmod(0o755)
+        cmd = ACTIVER
+        if patch:
+            Path(tmp, "p.diff").write_text(patch, encoding="utf-8")
+            cmd += "{ git apply /essai/p.diff || exit 3; } && "
+        liste = " ".join(f"'{t}'" for t in tests)
+        cmd += f"{{ python -m pytest -q -p no:cacheprovider --junitxml=/tmp/r.xml {liste} >&2; cat /tmp/r.xml; }}"
+        r = docker(image, cmd, tmp)
+    if r.returncode != 0 or not r.stdout.strip():
+        return None, f"code {r.returncode} : {r.stderr[-2000:]}"
+    cas = ET.fromstring(r.stdout[r.stdout.index("<"):]).iter("testcase")
+    reussis = {f'{c.get("classname")}::{c.get("name")}' for c in cas
+               if not any(e.tag in ("failure", "error", "skipped") for e in c)}
+    return reussis, r.stderr[-2000:]
+
+def evaluer(image, existants, diff):
+    diff = sans_tests(diff)
+    if not diff:
+        return {"etat": "patch_vide"}
+    tests = choisir(diff, existants)
+    if not tests:
+        return {"etat": "aucun_test"}
+    un, journal1 = tester(image, tests)
+    deux, journal2 = tester(image, tests)
+    if un is None or deux is None:
+        return {"etat": "echec_avant", "tests": tests, "journal": journal1 if un is None else journal2}
+    stables = un & deux  # réussis deux fois avant patch
+    apres, journal = tester(image, tests, diff)
+    if apres is None:
+        return {"etat": "echec_apres", "tests": tests, "reussis_avant": len(stables), "journal": journal}
+    casses = sorted(stables - apres)
+    return {"etat": "regression" if casses else "sans_regression", "tests": tests,
+            "reussis_avant": len(stables), "instables": len(un ^ deux), "casses": casses}
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("tache")
+    ap.add_argument("--gold", action="store_true", help="essai hors échantillon seulement")
+    args = ap.parse_args()
+    echantillon = json.loads(Path("data/sources.json").read_text())["taches"]
+    if args.gold and args.tache in echantillon:
+        sys.exit("Refus : pas de gold patch sur une tâche de l'échantillon.")
+    d = load_swebench_dataset("SWE-bench/SWE-bench_Verified", "test", [args.tache])[0]
+    if d["repo"] in ("django/django", "sympy/sympy"):
+        sys.exit("Ce dépôt n'utilise pas la même commande de tests : pas encore pris en charge.")
+    patchs = {"gold": d["patch"]} if args.gold else {
+        f.stem: f.read_text(encoding="utf-8") for f in sorted(Path("data/visible", args.tache).glob("*.diff"))}
+    assert patchs, "aucun patch"
+    image = make_test_spec(d).image
+    subprocess.run(["docker", "pull", "-q", image], check=True)
+    existants = set(docker(image, "git ls-files '*.py'").stdout.split())
+    sortie = Path("results/preuve_c"); sortie.mkdir(parents=True, exist_ok=True)
+    res = {}
+    for nom, diff in patchs.items():
+        res[nom] = evaluer(image, existants, diff)
+        r = res[nom]
+        print(nom, r["etat"], "| réussis avant :", r.get("reussis_avant"), "| cassés :", len(r.get("casses", [])))
+        if "journal" in r:
+            print(r["journal"])
+        (sortie / f"{args.tache}.json").write_text(json.dumps(res, ensure_ascii=False, indent=2))
+
+if __name__ == "__main__":
+    main()
