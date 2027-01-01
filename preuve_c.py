@@ -51,7 +51,8 @@ def tester(image, tests, patch=None, outil="pytest"):
             cmd += "export LANG=C.UTF-8; python tests/runtests.py --settings=test_sqlite --parallel 1 -v 2 2>&1; true"
             return lire_django(docker(image, cmd, tmp))
         liste = " ".join(f"'{t}'" for t in tests)
-        cmd += f"{{ python -m pytest -q -p no:cacheprovider --junitxml=/tmp/r.xml {liste} >&2; cat /tmp/r.xml; }}"
+        option = "" if outil.startswith("suite:") else "-p no:cacheprovider"
+        cmd += f"{{ python -m pytest -q {option} --junitxml=/tmp/r.xml {liste} >&2; cat /tmp/r.xml; }}"
         r = docker(image, cmd, tmp)
     if r.returncode != 0 or not r.stdout.strip():
         return None, f"code {r.returncode} : {r.stderr[-2000:]}"
@@ -91,7 +92,10 @@ def evaluer(image, existants, diff, outil, memoire):
     diff = sans_tests(diff)
     if not diff:
         return {"etat": "patch_vide"}
-    tests = ["suite complète"] if outil == "django" else choisir(diff, existants)
+    if outil.startswith("suite:"):  # suite complète du dépôt, avec pytest
+        tests = [outil.split(":")[1]]
+    else:
+        tests = ["suite complète"] if outil == "django" else choisir(diff, existants)
     if not tests:
         return {"etat": "aucun_test"}
     cle = tuple(tests)  # les exécutions "avant" servent aux trois patchs
@@ -118,7 +122,9 @@ def main():
         sys.exit("Refus : pas de gold patch sur une tâche de l'échantillon.")
     d = load_swebench_dataset("SWE-bench/SWE-bench_Verified", "test", [args.tache])[0]
     outils = {"django/django": "django", "sympy/sympy": "sympy", "astropy/astropy": "pytest",
-              "matplotlib/matplotlib": "pytest", "scikit-learn/scikit-learn": "pytest"}
+              "matplotlib/matplotlib": "pytest", "scikit-learn/scikit-learn": "pytest",
+              "sphinx-doc/sphinx": "suite:tests", "pytest-dev/pytest": "suite:testing",
+              "psf/requests": "suite:tests"}
     outil = outils.get(d["repo"])
     if not outil:
         sys.exit("Dépôt pas encore pris en charge.")
