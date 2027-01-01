@@ -16,3 +16,7 @@
 ## Preuve C : correction de la règle (avant tout passage sur l'échantillon)
 - matplotlib, scikit-learn, sympy : tests voisins du module modifié.
 - django, sphinx, pytest, requests : suite complète.
+
+## Preuve C : précision (avant tout passage sur l'échantillon)
+- Tests voisins : dossier tests/ le plus proche en remontant depuis le module ;
+  test_<module sans "_" initial>.py s'il existe, sinon tous les test_*.py de ce dossier.
