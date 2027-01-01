@@ -28,12 +28,16 @@ def choisir(diff, existants):
         if not p.endswith(".py"):
             continue
         dossier, nom = posixpath.split(p)
-        direct = posixpath.join(dossier, "tests", f"test_{nom}")
-        if direct in existants:
-            choisis.add(direct)
-        else:
-            prefixe = posixpath.join(dossier, "tests") + "/test_"
-            choisis |= {f for f in existants if f.startswith(prefixe) and f.count("/") == prefixe.count("/")}
+        while True:  # dossier tests/ le plus proche, en remontant
+            prefixe = posixpath.join(dossier, "tests", "test_")
+            voisins = {f for f in existants if f.startswith(prefixe) and f.count("/") == prefixe.count("/")}
+            if voisins:
+                direct = prefixe + nom.lstrip("_")
+                choisis |= {direct} if direct in voisins else voisins
+                break
+            if not dossier:
+                break
+            dossier = posixpath.dirname(dossier)
     return sorted(choisis)
 
 def tester(image, tests, patch=None, outil="pytest"):
